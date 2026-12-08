@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contract Review</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M9 14l2 2 4-4"/></svg>
+      </span>
+      <h1>Contract Review</h1>
+    </div>
+    <nav class="header-actions" aria-label="Main">
+      <button type="button" class="btn btn-on-navy" id="feedbackBtn" aria-haspopup="dialog">Feedback</button>
+      <button type="button" class="btn btn-primary" id="uploadBtn">Upload PDF</button>
+    </nav>
+    <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+  </header>
+
+  <main class="layout">
+    <!-- Left: contract -->
+    <section class="panel" aria-label="Contract preview">
+      <div class="panel-header">
+        <div class="panel-title">
+          <h2 id="fileName">Contract</h2>
+          <p id="fileMeta">No file uploaded</p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="removeFile" hidden>Remove</button>
+      </div>
+
+      <p class="upload-error" id="uploadError" role="alert" hidden></p>
+
+      <div class="preview">
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <span class="dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15l3-3 3 3"/></svg>
+          </span>
+          <span class="dropzone-title">Drop a PDF contract here</span>
+          <span class="dropzone-hint">or <span class="link">browse your files</span></span>
+        </label>
+
+        <iframe id="pdfViewer" class="pdf-viewer" title="Contract preview" hidden></iframe>
+      </div>
+    </section>
+
+    <!-- Right: chat -->
+    <section class="panel" aria-label="Chat">
+      <div class="panel-header chat-header">
+        <div class="panel-title">
+          <h2>Ask about this contract</h2>
+          <p>Your contract is sent with each question</p>
+        </div>
+        <div class="chat-actions">
+          <button type="button" class="btn btn-secondary" id="historyBtn" aria-haspopup="dialog">Chat history</button>
+          <button type="button" class="btn btn-secondary" id="downloadBtn" aria-haspopup="dialog">Download Responses</button>
+        </div>
+      </div>
+
+      <div class="messages" id="messages" aria-live="polite">
+        <div class="message assistant">
+          <div class="bubble">Upload a contract on the left, then ask me anything about it.</div>
+        </div>
+      </div>
+
+      <div class="composer">
+        <div class="suggestions">
+          <button type="button" class="chip">Summarize key terms</button>
+          <button type="button" class="chip">Find payment dates</button>
+        </div>
+        <form class="composer-row" id="chatForm" autocomplete="off">
+          <textarea id="chatInput" rows="1" placeholder="Type a question…" aria-label="Your question"></textarea>
+          <button type="submit" class="btn btn-primary btn-send" id="sendBtn" disabled>Send</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Feedback modal -->
+  <dialog class="modal" id="feedbackDialog" aria-labelledby="feedbackTitle">
+    <div class="panel-header">
+      <div class="panel-title">
+        <h2 id="feedbackTitle">Send feedback</h2>
+        <p>Tell us how the review went</p>
+      </div>
+      <button type="button" class="btn btn-secondary btn-icon" id="feedbackClose" aria-label="Close feedback">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <form id="feedbackForm" novalidate>
+      <p class="upload-error form-alert" id="feedbackError" role="alert" hidden></p>
+
+      <fieldset class="form-body" id="feedbackFields">
+        <fieldset class="field" aria-describedby="ratingHint ratingError">
+          <legend>Rating <span class="req">(required)</span></legend>
+          <div class="rating">
+            <label><input type="radio" name="rating" value="1" required><span>1</span></label>
+            <label><input type="radio" name="rating" value="2"><span>2</span></label>
+            <label><input type="radio" name="rating" value="3"><span>3</span></label>
+            <label><input type="radio" name="rating" value="4"><span>4</span></label>
+            <label><input type="radio" name="rating" value="5"><span>5</span></label>
+          </div>
+          <p class="hint" id="ratingHint">1 is poor, 5 is excellent</p>
+          <p class="field-error" id="ratingError" hidden></p>
+        </fieldset>
+
+        <div class="field">
+          <label for="feedbackComment">Feedback <span class="req">(required)</span></label>
+          <textarea id="feedbackComment" name="comment" rows="4" maxlength="2000" required aria-describedby="commentError"></textarea>
+          <p class="field-error" id="commentError" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="feedbackName">Name <span class="req">(optional)</span></label>
+          <input type="text" id="feedbackName" name="name" maxlength="100" autocomplete="name">
+        </div>
+
+        <div class="field">
+          <label for="feedbackEmail">Email <span class="req">(optional)</span></label>
+          <input type="email" id="feedbackEmail" name="email" maxlength="254" autocomplete="email" aria-describedby="emailError">
+          <p class="field-error" id="emailError" hidden></p>
+        </div>
+      </fieldset>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="feedbackCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="feedbackSubmit">Submit feedback</button>
+      </div>
+    </form>
+
+    <div class="success" id="feedbackSuccess" role="status" hidden>
+      <span class="dropzone-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+      </span>
+      <p class="dropzone-title">Thanks for your feedback</p>
+      <p class="dropzone-hint">Your response has been submitted.</p>
+      <button type="button" class="btn btn-primary" id="feedbackDone">Done</button>
+    </div>
+  </dialog>
+
+  <!-- Download responses modal -->
+  <dialog class="modal" id="downloadDialog" aria-labelledby="downloadTitle">
+    <div class="panel-header">
+      <div class="panel-title">
+        <h2 id="downloadTitle">Download Responses</h2>
+        <p>How many of the most recent responses?</p>
+      </div>
+      <button type="button" class="btn btn-secondary btn-icon" id="downloadClose" aria-label="Close download">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <p class="upload-error" id="downloadError" role="alert" hidden></p>
+
+    <div class="form-body">
+      <p class="download-status" id="downloadStatus" role="status"></p>
+      <div class="presets">
+        <button type="button" class="btn btn-secondary" data-limit="5" disabled>Last 5</button>
+        <button type="button" class="btn btn-secondary" data-limit="10" disabled>Last 10</button>
+        <button type="button" class="btn btn-secondary" data-limit="20" disabled>Last 20</button>
+        <button type="button" class="btn btn-secondary" data-limit="all" disabled>All</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Chat history modal -->
+  <dialog class="modal modal-wide" id="historyDialog" aria-labelledby="historyTitle">
+    <div class="panel-header">
+      <button type="button" class="btn btn-secondary btn-icon" id="historyBack" aria-label="Back to all contracts" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+      <div class="panel-title history-title">
+        <h2 id="historyTitle">Chat history</h2>
+        <p id="historySubtitle">Saved conversations by contract</p>
+      </div>
+      <button type="button" class="btn btn-secondary btn-icon" id="historyClose" aria-label="Close chat history">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="history-body" id="historyBody"></div>
+  </dialog>
+
+  <script src="supabase-config.js"></script>
+  <script src="supabase.js"></script>
+  <script src="app.js"></script>
+  <script src="history.js"></script>
+  <script src="feedback.js"></script>
+  <script src="download.js"></script>
+</body>
+</html>
