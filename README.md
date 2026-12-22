@@ -25,7 +25,7 @@ You need an internet connection for answers, history and feedback.
 
 ## Connect your own services
 
-- **n8n:** import `n8n-agentworkflow-webhook (1).json`, add your AI model access, then set `WEBHOOK_URL` at the top of `app.js` to your workflow's webhook address. A `/webhook-test/` address only works while n8n is listening for a test event; use the `/webhook/` address once the workflow is active.
+- **n8n:** the app uses two webhooks. Set `INGEST_URL` and `CHAT_URL` at the top of `app.js`. The ingestion webhook receives the PDF once after upload (form field `data`); the chat webhook receives only the question (form field `message`) on each turn. A `/webhook-test/` address only works while n8n is listening for a test event; use the `/webhook/` address once the workflows are active.
 - **Supabase:** set your project URL and **publishable (anon)** key in `supabase-config.js`. Never put a secret or service-role key there. The app expects:
   - a `feedback` table (`rating`, `feedback`, `name`, `email`, `created_at`) that the public key can only insert into;
   - a `chat_messages` table (`contract_name`, `question`, `response`, `citation` as `text[]`, `reasoning`, `created_at`) that the public key can insert into and read;

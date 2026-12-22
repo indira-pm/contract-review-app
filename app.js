@@ -2,8 +2,10 @@
   "use strict";
 
   // n8n "webhook-test" URLs only answer while the workflow is listening for a
-  // test event. Switch to the "/webhook/" URL once the workflow is active.
-  const WEBHOOK_URL = "https://iptest.app.n8n.cloud/webhook-test/e138e6bd-7099-4199-9d66-7ca848340840";
+  // test event. Switch to the "/webhook/" URLs once the workflows are active.
+  // The contract is sent once to INGEST_URL; each chat turn sends only the message.
+  const INGEST_URL = "https://iptest.app.n8n.cloud/webhook-test/44aaebcb-9891-4569-b83c-041bb6a4cdfe";
+  const CHAT_URL = "https://iptest.app.n8n.cloud/webhook-test/d644f043-5b8f-44eb-8df0-195975abe7a4";
   const TIMEOUT_MS = 120000;
 
   // ---------- Contract upload ----------
@@ -18,7 +20,9 @@
 
   let currentUrl = null;
   let currentFile = null;
-  let pendingRequest = null; // AbortController while waiting for the webhook
+  let pendingRequest = null; // AbortController while waiting for the chat webhook
+  let ingestRequest = null; // AbortController while the contract is being indexed
+  let indexed = false; // true once the current contract has been indexed
   let chatContract = null; // contract whose conversation the chat is showing
 
   // File name without its extension, used to group saved chats
@@ -68,8 +72,47 @@
       messages.replaceChildren();
     }
 
-    addMessage("assistant", file.name + " is ready. What would you like to check?");
+    ingestContract(file);
     if (isNewConversation) restoreHistory(name);
+  }
+
+  // Sends the PDF once, right after upload. Chat stays locked until this succeeds.
+  async function ingestContract(file) {
+    const controller = new AbortController();
+    ingestRequest = controller;
+    indexed = false;
+    setBusy(pendingRequest !== null);
+    const status = addMessage("assistant", "Indexing contract…", "typing");
+    const timer = setTimeout(() => controller.abort("timeout"), TIMEOUT_MS);
+
+    try {
+      const form = new FormData();
+      form.append("data", file, file.name);
+      const res = await fetch(INGEST_URL, { method: "POST", body: form, signal: controller.signal });
+      if (!res.ok) {
+        throw new Error("The contract could not be indexed (HTTP " + res.status + "). Please upload it again.");
+      }
+      controller.signal.throwIfAborted();
+      indexed = true;
+      status.replaceWith(buildMessage("assistant", file.name + " is ready. What would you like to check?"));
+    } catch (err) {
+      status.remove();
+      // A newer upload or a removed file already took over
+      if (controller.signal.reason === "contract-changed") return;
+      let reason = err.message;
+      if (controller.signal.reason === "timeout") {
+        reason = "Indexing the contract took too long. Please upload it again.";
+      } else if (err instanceof TypeError) {
+        reason = "Could not reach the review service to index the contract. Please upload it again.";
+      }
+      addMessage("assistant", reason, "error");
+    } finally {
+      clearTimeout(timer);
+      if (ingestRequest === controller) {
+        ingestRequest = null;
+        setBusy(pendingRequest !== null);
+      }
+    }
   }
 
   // Puts earlier questions above whatever is already in the chat
@@ -94,6 +137,8 @@
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = null;
     currentFile = null;
+    indexed = false;
+    setBusy(pendingRequest !== null);
     showError("");
     pdfViewer.removeAttribute("src");
     pdfViewer.hidden = true;
@@ -160,13 +205,21 @@
     return row;
   }
 
+  // A contract is loaded but not indexed yet (or indexing failed)
+  function chatLocked() {
+    return currentFile !== null && !indexed;
+  }
+
   function setBusy(busy) {
-    sendBtn.disabled = busy || chatInput.value.trim() === "";
-    chips.forEach((chip) => (chip.disabled = busy));
+    const off = busy || chatLocked();
+    sendBtn.disabled = off || chatInput.value.trim() === "";
+    chips.forEach((chip) => (chip.disabled = off));
+    chatInput.disabled = chatLocked();
   }
 
   function cancelPendingRequest() {
     if (pendingRequest) pendingRequest.abort("contract-changed");
+    if (ingestRequest) ingestRequest.abort("contract-changed");
   }
 
   function isValidAnswer(data) {
@@ -228,13 +281,12 @@
     messages.scrollTop += row.getBoundingClientRect().top - messages.getBoundingClientRect().top - 20;
   }
 
-  async function askWebhook(file, message, signal) {
+  async function askWebhook(message, signal) {
     const form = new FormData();
-    form.append("file", file, file.name);
     form.append("message", message);
 
     // No Content-Type header: the browser adds the multipart boundary itself
-    const res = await fetch(WEBHOOK_URL, { method: "POST", body: form, signal });
+    const res = await fetch(CHAT_URL, { method: "POST", body: form, signal });
     if (!res.ok) {
       throw new Error("The review service returned an error (HTTP " + res.status + ").");
     }
@@ -261,7 +313,7 @@
     const askedAbout = contractName(currentFile);
 
     try {
-      const data = await askWebhook(currentFile, text, controller.signal);
+      const data = await askWebhook(text, controller.signal);
       // The contract may have changed while the reply was arriving
       controller.signal.throwIfAborted();
       typing.remove();
@@ -295,6 +347,7 @@
       showError("Upload a PDF contract before sending a question.");
       return false;
     }
+    if (chatLocked()) return false; // still indexing, or indexing failed
     sendQuestion(text);
     return true;
   }
