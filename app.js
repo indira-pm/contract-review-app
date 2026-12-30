@@ -1,11 +1,11 @@
 (function () {
   "use strict";
 
-  // These are the active "/webhook/" URLs, which need the workflows switched on in n8n.
-  // A "/webhook-test/" URL only answers while the workflow is listening for a test event.
+  // n8n "webhook-test" URLs only answer while the workflow is listening for a
+  // test event. Switch to the "/webhook/" URLs once the workflows are active.
   // The contract is sent once to INGEST_URL; each chat turn sends only the message.
-  const INGEST_URL = "https://iptest.app.n8n.cloud/webhook/44aaebcb-9891-4569-b83c-041bb6a4cdfe";
-  const CHAT_URL = "https://iptest.app.n8n.cloud/webhook/d644f043-5b8f-44eb-8df0-195975abe7a4";
+  const INGEST_URL = "https://iptest.app.n8n.cloud/webhook-test/44aaebcb-9891-4569-b83c-041bb6a4cdfe";
+  const CHAT_URL = "https://iptest.app.n8n.cloud/webhook-test/d644f043-5b8f-44eb-8df0-195975abe7a4";
   const TIMEOUT_MS = 120000;
 
   // ---------- Contract upload ----------
